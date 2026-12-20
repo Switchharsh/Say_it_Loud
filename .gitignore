@@ -1,0 +1,7 @@
+node_modules/
+web-ext-artifacts/
+__pycache__/
+.venv/
+data/
+checkpoints/
+*.ckpt

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>Say it Loud</h1>
+    <p id="status" class="status">Checking this tab…</p>
+  </header>
+
+  <button id="power" class="power">Turn on for this tab</button>
+
+  <section class="controls" id="controls">
+    <label class="slider">
+      <span class="row"><b>Dialogue</b><output id="dOut">0 dB</output></span>
+      <input type="range" id="dialogue" min="-12" max="12" step="1" value="0">
+    </label>
+    <label class="slider">
+      <span class="row"><b>Background</b><output id="bOut">0 dB</output></span>
+      <input type="range" id="background" min="-40" max="6" step="1" value="0">
+    </label>
+
+    <div class="presets" id="presets">
+      <!-- Placeholder values: to be reviewed. -->
+      <button data-d="0" data-b="0">Normal</button>
+      <button data-d="6" data-b="-6">Clear voice</button>
+      <button data-d="3" data-b="-12">Night</button>
+      <button data-d="9" data-b="-15">Hearing support</button>
+    </div>
+
+    <button id="compare" class="compare" aria-pressed="false">Hear original (A/B)</button>
+
+    <label class="check disabled" title="Needs the AI model">
+      <input type="checkbox" id="auto" disabled> Auto mode <small>(coming with the AI model)</small>
+    </label>
+  </section>
+
+  <label class="check" id="rememberWrap">
+    <input type="checkbox" id="remember"> Always turn on for <span id="site">this site</span>
+  </label>
+
+  <footer>
+    <small>Engine: <span id="engine">speech band filter (placeholder)</span></small>
+    <small id="info"></small>
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>

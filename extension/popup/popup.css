@@ -1,0 +1,23 @@
+/* Placeholder styling: the popup design is still open for decision. */
+:root { --ink:#14213d; --soft:#5a6480; --line:#e3dccb; --accent:#e8701a; --bg:#fffaf0; }
+* { box-sizing: border-box; }
+body { margin:0; width:300px; padding:14px 16px; background:var(--bg); color:var(--ink);
+  font:14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+h1 { font-size:17px; margin:0; }
+.status { margin:2px 0 12px; color:var(--soft); }
+button { font:inherit; cursor:pointer; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--ink); padding:6px 10px; }
+.power { width:100%; background:var(--accent); color:#fff; border:0; font-weight:600; padding:9px; }
+.power.on { background:var(--ink); }
+.controls { margin-top:14px; }
+.controls.off { opacity:.45; pointer-events:none; }
+.slider { display:block; margin-bottom:12px; }
+.row { display:flex; justify-content:space-between; }
+output { color:var(--soft); font-variant-numeric:tabular-nums; }
+input[type=range] { width:100%; accent-color:var(--accent); }
+.presets { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:4px 0 10px; }
+.presets button.active { border-color:var(--accent); background:#fff1e3; }
+.compare { width:100%; margin-bottom:10px; }
+.compare[aria-pressed="true"] { background:var(--ink); color:#fff; }
+.check { display:flex; gap:6px; align-items:center; margin:6px 0; }
+.check.disabled { color:var(--soft); }
+footer { margin-top:10px; border-top:1px solid var(--line); padding-top:8px; display:flex; flex-direction:column; color:var(--soft); }
