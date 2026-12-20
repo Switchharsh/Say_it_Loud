@@ -12,21 +12,21 @@ Status: ✅ decided · ❓ open (to discuss) · ⚠️ decided, but conflicts wi
 | # | Decision | Status |
 |---|---|---|
 | 2 | Chrome **and** Firefox, **Firefox first** | ✅ |
-| 3 | Capture the whole tab | ⚠️ Firefox has no tab-capture API (see open question A) |
+| 3 | Hook the page's video/audio element in **both** browsers (one codebase). Firefox has no tab capture | ✅ (revised) |
 | 4 | Small look-ahead, about 30–50 ms total delay | ✅ |
 
 ## Model
 | # | Decision | Status |
 |---|---|---|
-| 5 | Student architecture | ❓ Asked: how do the options differ beyond size? |
-| 6 | Three stems: dialogue, music, effects | ⚠️ Teacher conflict (see open question B) |
+| 5 | Student architecture | ❓ Being redone, see [model-selection.html](model-selection.html) |
+| 6 | Three stems: dialogue, music, effects | ✅ |
 | 7 | 24 kHz processing rate | ✅ (question about higher frequencies answered in chat) |
 | 8 | Stereo: process the centre (mid) channel only | ✅ |
 
 ## Training
 | # | Decision | Status |
 |---|---|---|
-| 9 | Teacher: Bandit v2, dialogue part only | ⚠️ Only gives dialogue; three stems need the full model (B) |
+| 9 | Teacher: **full** Bandit v2 checkpoint (all three stems) | ✅ (revised) |
 | 10 | Data: Creative Commons media labelled by the teacher + a DnR v3 subset | ✅ |
 | 11 | Languages: English + German, later Hindi | ✅ |
 | 12 | Learning: teacher + ground truth combined | ✅ |
@@ -36,7 +36,7 @@ Status: ✅ decided · ❓ open (to discuss) · ⚠️ decided, but conflicts wi
 |---|---|---|
 | 13 | ONNX Runtime Web on the CPU (WASM); asked what GPU would add | ✅ |
 | 14 | Half precision (fp16) by default; benchmark lower precisions too | ✅ |
-| 15 | Controls: separate dialogue and background sliders, auto mode, presets, remember per site, A/B button | ✅ |
+| 15 | Controls: **three sliders (dialogue, music, effects)**, auto mode, presets, remember per site, A/B button | ✅ (revised) |
 
 ## Evaluation
 | # | Decision | Status |
@@ -54,18 +54,12 @@ Status: ✅ decided · ❓ open (to discuss) · ⚠️ decided, but conflicts wi
 
 ## Open questions
 
-**A. Audio capture on Firefox.** Firefox has no API to capture a whole tab's audio. The only way is to hook
-the page's `<video>`/`<audio>` element. This works on sites that stream with MSE (YouTube, Twitch, most
-modern players) and same-site media. It does not work on media served from another domain without CORS,
-or on DRM services. Options: (1) element hooking in both browsers (one codebase), (2) element hooking on
-Firefox plus tab capture on Chrome. *Phase 0 uses element hooking, because it's the only option on Firefox.*
+**D. Student architecture.** Being redone with [model-selection.html](model-selection.html).
 
-**B. Three stems vs a dialogue-only teacher.** The Bandit v2 ONNX export only outputs dialogue. Options:
-(1) use the full Bandit v2 checkpoint (PyTorch, 252 MB, all three stems) as the teacher, (2) go back to two stems.
-
-**C. Sliders with three stems.** Keep dialogue + background, or add separate music and effects sliders?
-
-**D. Student architecture.** See the comparison in the chat and in `research.md`.
+## Resolved
+- **A.** Element hooking in both browsers, one codebase.
+- **B.** Full Bandit v2 checkpoint as teacher (three stems).
+- **C.** Three sliders: dialogue, music, effects (the music and effects sliders work once the model outputs three stems).
 
 ## Placeholders awaiting a decision
 - Popup layout and styling
