@@ -24,7 +24,7 @@ import torch.nn.functional as F
 
 from .metrics import si_sdr
 from .paths import DATA, RUNS
-from .student import SR, STEMS, Separator, count_params
+from .student import SR, STEMS, VARIANTS, Separator, count_params
 
 PREP = DATA / "prep"
 
@@ -139,7 +139,7 @@ def load_student(path, device="cpu"):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--variant", required=True, choices=["A", "B", "C"])
+    ap.add_argument("--variant", required=True, choices=list(VARIANTS))
     ap.add_argument("--name", default=None)
     ap.add_argument("--steps", type=int, default=30000)
     ap.add_argument("--bs", type=int, default=8)

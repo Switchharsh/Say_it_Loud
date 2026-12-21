@@ -35,7 +35,7 @@ Status: ✅ decided · ❓ open (to discuss) · ⚠️ decided, but conflicts wi
 | # | Decision | Status |
 |---|---|---|
 | 13 | ONNX Runtime Web on the CPU (WASM); asked what GPU would add | ✅ implemented (AudioWorklet + worker, one thread) |
-| 14 | Half precision (fp16) by default; benchmark lower precisions too | ⚠️ implemented as fp16 weights; WASM has no fp16 maths, so fp16 is 15–35% **slower** than fp32 and int8 is slower still (conflicts with minimal CPU; open question G) |
+| 14 | ~~Half precision (fp16) by default~~ → **fp32** for training and in the browser (2026-12-21, question G) | fp16 was 15–35% slower in WASM and int8 slower still; fp8 was considered and dropped (no browser support, no training speed-up at this size) |
 | 15 | Controls: **three sliders (dialogue, music, effects)**, auto mode, presets, remember per site, A/B button | ✅ three sliders, presets, remember, A/B work; auto mode not built yet |
 
 ## Evaluation
@@ -70,13 +70,12 @@ that run across 41 frequency positions (GTCRN, at 48K parameters, uses about 33 
 keep as is; make the network cheaper (fewer frequency positions or smaller GRUs) at some quality cost; or set a
 target such as "under 10% of a core" and design to it.
 
-**G. fp16 vs fp32 in the browser.** fp16 halves the download (2.7 MB vs 5.4 MB per model) but runs slower in
-WebAssembly. Keep fp16 (decision 14) or switch the default to fp32 for lower CPU?
-
 **H. Licence of the student weights.** The teacher's weights are CC BY-SA 4.0. Whether a student trained on its
 outputs must also be CC BY-SA needs checking before release.
 
 ## Resolved
+- **G.** fp32 for training and in the browser (2026-12-21). Next step chosen at the same time: try a bigger model,
+  via a 1×/2×/4× size sweep of design A on the 650-clip set.
 - **A.** Element hooking in both browsers, one codebase.
 - **B.** Full Bandit v2 checkpoint as teacher (three stems).
 - **C.** Three sliders: dialogue, music, effects (the music and effects sliders work once the model outputs three stems).

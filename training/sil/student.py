@@ -156,6 +156,9 @@ VARIANTS = {
     "A": dict(models={"speech": 1, "music": 1, "sfx": 1}, ch=24, hidden=48, residual=None),
     "B": dict(models={"speech": 1, "music": 1}, ch=30, hidden=60, residual="sfx"),
     "C": dict(models={"all": 3}, ch=42, hidden=84, residual=None),
+    # Size sweep of design A: compute grows ~with width squared, so x1.41 width ~ 2x compute, x2 width ~ 4x.
+    "A2": dict(models={"speech": 1, "music": 1, "sfx": 1}, ch=34, hidden=68, residual=None),
+    "A4": dict(models={"speech": 1, "music": 1, "sfx": 1}, ch=48, hidden=96, residual=None),
 }
 
 

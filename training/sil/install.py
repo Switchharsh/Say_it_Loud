@@ -23,7 +23,7 @@ LABEL = {"A": "A (three specialists)", "B": "B (two specialists + rest)", "C": "
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--default", required=True)
-    ap.add_argument("--precision", default="fp16", choices=["fp32", "fp16"])
+    ap.add_argument("--precision", default="fp32", choices=["fp32", "fp16"])
     ap.add_argument("--variants", nargs="+", default=["A", "B", "C"])
     a = ap.parse_args()
     torch.set_num_threads(4)
