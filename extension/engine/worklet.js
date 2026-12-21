@@ -14,9 +14,7 @@ class SilProcessor extends AudioWorkletProcessor {
       if (m.type === "model-port") {
         this.model = e.ports[0];
         this.model.onmessage = (ev) => {
-          const r = ev.data;
-          if (r.y) this.core.onResult(r.k, r.y);
-          else this.port.postMessage(r); // status messages from the worker -> content.js
+          if (ev.data.y) this.core.onResult(ev.data.k, ev.data.y);
         };
       } else if (m.type === "gains") this.core.setGains(m.gains);
       else if (m.type === "stats") this.port.postMessage({ type: "stats", late: this.core.late, ready: this.core.ready });

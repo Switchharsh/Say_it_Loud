@@ -54,6 +54,16 @@ def main():
                 out.append(row([name, *[fmt(x) for x in vals], fmt(sum(vals) / 3), "–" if es is None or es != es else f"{es:.3f}"]))
         out.append("")
 
+    wer = load("wer.json")
+    if wer:
+        out += ["### Whisper word error rate on the dialogue (%, lower is better)", "",
+                "Reference = Whisper-small on the clean dialogue stem (DnR has no human transcripts).", "",
+                row(["system", "English (16 clips)", "German (8 clips)"]), row(["---"] * 3)]
+        label = {"mixture": "no processing (input mix)", "bandit_v2": "Bandit v2 teacher"}
+        for name, d in wer.items():
+            out.append(row([label.get(name, f"student {name}"), d.get("eng", "–"), d.get("deu", "–")]))
+        out.append("")
+
     out += ["## Training (DnR validation during training)", "", row(["variant", "best step", "dialogue", "music", "effects", "mean", "train time"]),
             row(["---"] * 7)]
     for v in "ABC":

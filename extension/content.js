@@ -21,7 +21,7 @@
   window.__sayItLoud = true;
 
   const api = globalThis.browser ?? globalThis.chrome;
-  const DEFAULTS = { dialogueDb: 0, musicDb: 0, effectsDb: 0 };
+  const DEFAULTS = { dialogueDb: 0, musicDb: 0, effectsDb: 0, model: "default" };
   const MIN_DB = -40; // slider bottom = off (music, effects)
 
   const S = {
@@ -43,17 +43,19 @@
   let observer = null;
   let sleepTimer = null;
   let frame = null;
+  let control = null; // control port to the model worker
 
   const dbToGain = (db) => (db <= MIN_DB ? 0 : Math.pow(10, db / 20));
 
   // ---- model frame ---------------------------------------------------------------------------
-  // Returns a MessagePort connected to the model worker.
-  function modelPort() {
+  // Resolves to {audio, control}: MessagePorts connected to the model worker.
+  function modelPorts() {
     return new Promise((resolve) => {
       const send = () => {
-        const ch = new MessageChannel();
-        frame.contentWindow.postMessage({ type: "say-it-loud-port" }, "*", [ch.port2]);
-        resolve(ch.port1);
+        const a = new MessageChannel();
+        const c = new MessageChannel();
+        frame.contentWindow.postMessage({ type: "say-it-loud-ports" }, "*", [a.port2, c.port2]);
+        resolve({ audio: a.port1, control: c.port1 });
       };
       if (!frame) {
         frame = document.createElement("iframe");
@@ -66,17 +68,21 @@
     });
   }
 
-  function onEngineMessage(m) {
-    if (m.type === "model") {
-      S.model = m;
-      S.engine = m.ok ? `AI model ${m.name} (${S.engineKind})` : `model failed to load: ${m.error}`;
-    } else if (m.type === "stats") {
-      S.late = m.late;
-    }
+  function onModelStatus(m) {
+    if (m.type !== "model") return;
+    S.model = m;
+    S.engine = m.ok ? `AI model ${m.name} (${S.engineKind})` : `model failed to load: ${m.error}`;
+  }
+
+  function selectModel() {
+    if (control) control.postMessage({ type: "select", id: S.settings.model || "default" });
   }
 
   // ---- engine --------------------------------------------------------------------------------
   async function makeEngine() {
+    const ports = await modelPorts();
+    control = ports.control;
+    control.onmessage = (e) => onModelStatus(e.data);
     try {
       await ctx.audioWorklet.addModule(api.runtime.getURL("engine/dsp.js"));
       await ctx.audioWorklet.addModule(api.runtime.getURL("engine/worklet.js"));
@@ -89,15 +95,16 @@
         channelInterpretation: "discrete",
       });
       S.engineKind = "worklet";
-      node.port.onmessage = (e) => onEngineMessage(e.data);
-      const port = await modelPort();
-      node.port.postMessage({ type: "model-port" }, [port]);
+      node.port.onmessage = (e) => {
+        if (e.data.type === "stats") S.late = e.data.late;
+      };
+      node.port.postMessage({ type: "model-port" }, [ports.audio]);
     } catch (err) {
       // The page blocks worklets: run the same core on the main thread.
       S.engineKind = "main thread";
-      const port = await modelPort();
-      core = new SilCore((k, x) => port.postMessage({ k, x }, [x.buffer]));
-      port.onmessage = (e) => (e.data.y ? core.onResult(e.data.k, e.data.y) : onEngineMessage(e.data));
+      const audio = ports.audio;
+      core = new SilCore((k, x) => audio.postMessage({ k, x }, [x.buffer]));
+      audio.onmessage = (e) => e.data.y && core.onResult(e.data.k, e.data.y);
       node = ctx.createScriptProcessor(1024, 2, 2);
       node.channelCountMode = "explicit";
       node.channelInterpretation = "discrete";
@@ -107,6 +114,7 @@
       };
     }
     if (!S.model) S.engine = `loading AI model (${S.engineKind})…`;
+    selectModel();
     return node;
   }
 
@@ -317,14 +325,17 @@
 
   api.storage.onChanged.addListener((changes, area) => {
     if (area === "local" && changes.settings) {
+      const before = S.settings.model;
       S.settings = { ...DEFAULTS, ...changes.settings.newValue };
       applyGains();
+      if (S.settings.model !== before) selectModel();
     }
   });
 
   api.storage.local.get("settings").then(({ settings }) => {
     S.settings = { ...DEFAULTS, ...settings };
     applyGains();
+    selectModel();
   });
 
   // Test hook for the automated browser test (localhost only, so ordinary sites can't query the extension).

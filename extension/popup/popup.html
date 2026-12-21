@@ -37,6 +37,18 @@
 
     <button id="compare" class="compare" aria-pressed="false">Hear original (A/B)</button>
 
+    <!-- Temporary, for choosing between the trained student designs. Remove once one is picked. -->
+    <label class="slider">
+      <span class="row"><b>Model (comparison)</b>
+        <select id="model">
+          <option value="default">Default</option>
+          <option value="A">A: three specialists</option>
+          <option value="B">B: two specialists + rest</option>
+          <option value="C">C: one shared network</option>
+        </select>
+      </span>
+    </label>
+
     <label class="check disabled" title="Not built yet">
       <input type="checkbox" id="auto" disabled> Auto mode <small>(coming later)</small>
     </label>
