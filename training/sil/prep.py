@@ -8,6 +8,8 @@ For every downloaded clip (speech/music/sfx at 48 kHz) we
 A shared scale is applied so the largest absolute value fits int16; the scale is irrelevant for training
 because the mixture is recomputed from the stored stems.
 
+Raw 48 kHz training clips are deleted after conversion to save disk (validation clips are kept).
+
 Usage: python -m sil.prep [--watch]   (with --watch it keeps polling for newly downloaded clips)
 """
 import argparse
@@ -51,6 +53,9 @@ def process(teacher, d):
     tmp = p.with_suffix(".tmp.npy")
     np.save(tmp, arr)
     tmp.rename(p)
+    if d.parts[-2] == "train":  # disk is tight: the 24 kHz array holds everything training needs
+        for s in STEMS:
+            (d / f"{s}.flac").unlink()
 
 
 def main():

@@ -13,7 +13,7 @@ async function remember(origin) {
   const existing = await api.scripting.getRegisteredContentScripts({ ids: [id] });
   if (!existing.length) {
     await api.scripting.registerContentScripts([
-      { id, matches: [origin + "/*"], js: ["content.js"], runAt: "document_idle", persistAcrossSessions: true },
+      { id, matches: [origin + "/*"], js: ["engine/dsp.js", "content.js"], runAt: "document_idle", persistAcrossSessions: true },
     ]);
   }
   const { sites = {} } = await api.storage.local.get("sites");

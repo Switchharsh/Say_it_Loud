@@ -1,6 +1,6 @@
 const api = globalThis.browser ?? globalThis.chrome;
 const $ = (id) => document.getElementById(id);
-const DEFAULTS = { dialogueDb: 0, backgroundDb: 0 };
+const DEFAULTS = { dialogueDb: 0, musicDb: 0, effectsDb: 0 };
 
 let tab = null;
 let origin = null;
@@ -30,16 +30,25 @@ function render(st) {
       : "On. Waiting for a video or audio to play…";
   else $("status").textContent = `On: processing ${st.attached} player${st.attached > 1 ? "s" : ""}.`;
   if (st?.engine) $("engine").textContent = st.engine;
-  $("info").textContent = st ? `Audio: ${st.audioState}` : "";
+  $("info").textContent = st ? `Audio: ${st.audioState}` + (st.latencyMs ? ` · delay ${st.latencyMs} ms` : "") : "";
 }
 
+const SLIDERS = [
+  ["dialogue", "dialogueDb", "dOut", -99],
+  ["music", "musicDb", "mOut", -40],
+  ["effects", "effectsDb", "eOut", -40],
+];
+
 function renderSliders() {
-  $("dialogue").value = settings.dialogueDb;
-  $("background").value = settings.backgroundDb;
-  $("dOut").textContent = fmt(settings.dialogueDb, -99);
-  $("bOut").textContent = fmt(settings.backgroundDb, -40);
+  for (const [id, key, out, min] of SLIDERS) {
+    $(id).value = settings[key];
+    $(out).textContent = fmt(settings[key], min);
+  }
   document.querySelectorAll("#presets button").forEach((b) => {
-    b.classList.toggle("active", +b.dataset.d === settings.dialogueDb && +b.dataset.b === settings.backgroundDb);
+    b.classList.toggle(
+      "active",
+      +b.dataset.d === settings.dialogueDb && +b.dataset.m === settings.musicDb && +b.dataset.e === settings.effectsDb
+    );
   });
 }
 
@@ -74,26 +83,25 @@ async function init() {
 $("power").addEventListener("click", async () => {
   const st = await tabStatus();
   if (!st) {
-    await api.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js"] });
+    await api.scripting.executeScript({ target: { tabId: tab.id }, files: ["engine/dsp.js", "content.js"] });
   } else {
     await api.tabs.sendMessage(tab.id, { cmd: st.enabled ? "disable" : "enable" });
   }
   setTimeout(async () => render(await tabStatus()), 150);
 });
 
-$("dialogue").addEventListener("input", (e) => {
-  settings.dialogueDb = +e.target.value;
-  saveSettings();
-});
-$("background").addEventListener("input", (e) => {
-  settings.backgroundDb = +e.target.value;
-  saveSettings();
-});
+for (const [id, key] of SLIDERS) {
+  $(id).addEventListener("input", (e) => {
+    settings[key] = +e.target.value;
+    saveSettings();
+  });
+}
 $("presets").addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   settings.dialogueDb = +b.dataset.d;
-  settings.backgroundDb = +b.dataset.b;
+  settings.musicDb = +b.dataset.m;
+  settings.effectsDb = +b.dataset.e;
   saveSettings();
 });
 

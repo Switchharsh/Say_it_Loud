@@ -1,6 +1,6 @@
 """Train one student variant (A, B or C) on precomputed DnR arrays (see sil.prep).
 
-Each training example is a continuous 6 s segment at 24 kHz:
+Each training example is a continuous 4 s segment at 24 kHz:
   * with probability 1 - p_remix: the original DnR mixture; the loss combines ground truth and teacher targets,
       L = alpha * L(est, gt) + (1 - alpha) * L(est, teacher)
   * with probability p_remix: a new mixture built from stems of three different clips with random gains;
@@ -13,7 +13,9 @@ Usage: python -m sil.train --variant A --steps 30000 --name A
 import argparse
 import json
 import math
+import queue
 import random
+import threading
 import time
 
 import numpy as np
@@ -30,12 +32,20 @@ PREP = DATA / "prep"
 class Clips:
     """Memory-mapped int16 arrays (6, N): rows 0-2 ground truth, 3-5 teacher."""
 
-    def __init__(self, split):
-        self.paths = sorted(PREP.glob(f"*/{split}/*.npy"))
+    def __init__(self, split, list_file=None):
+        self.split = split
+        self.fixed = list_file is not None
+        self.paths = [DATA / l.strip() for l in open(list_file) if l.strip()] if self.fixed else self._list()
         self.arrs = [np.load(p, mmap_mode="r") for p in self.paths]
 
+    def _list(self):
+        return sorted(p for p in PREP.glob(f"*/{self.split}/*.npy") if not p.name.endswith(".tmp.npy"))
+
     def refresh(self):
-        new = [p for p in sorted(PREP.glob("*/train/*.npy")) if p not in set(self.paths)]
+        if self.fixed:
+            return 0
+        have = set(self.paths)
+        new = [p for p in self._list() if p not in have]
         for p in new:
             self.paths.append(p)
             self.arrs.append(np.load(p, mmap_mode="r"))
@@ -132,13 +142,15 @@ def main():
     ap.add_argument("--variant", required=True, choices=["A", "B", "C"])
     ap.add_argument("--name", default=None)
     ap.add_argument("--steps", type=int, default=30000)
-    ap.add_argument("--bs", type=int, default=16)
-    ap.add_argument("--seg", type=float, default=6.0)
+    ap.add_argument("--bs", type=int, default=8)
+    ap.add_argument("--seg", type=float, default=4.0)
     ap.add_argument("--lr", type=float, default=2e-3)
     ap.add_argument("--alpha", type=float, default=0.5, help="weight of ground truth vs teacher on original mixes")
     ap.add_argument("--p_remix", type=float, default=0.5)
     ap.add_argument("--val_every", type=int, default=1000)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--train_list", default=None, help="file with clip paths relative to DATA (fixed set, no refresh)")
+    ap.add_argument("--amp", type=int, default=1, help="bf16 autocast for the network (losses stay fp32)")
     a = ap.parse_args()
     random.seed(a.seed)
     np.random.seed(a.seed)
@@ -150,7 +162,7 @@ def main():
     (out / "args.json").write_text(json.dumps(vars(a), indent=1))
     log = open(out / "log.jsonl", "a")
 
-    train, val = Clips("train"), Clips("val")
+    train, val = Clips("train", a.train_list), Clips("val")
     print(f"train clips {len(train.arrs)}  val clips {len(val.arrs)}", flush=True)
     model = Separator(a.variant).to(dev)
     print(f"variant {a.variant}: {count_params(model)} parameters", flush=True)
@@ -159,15 +171,27 @@ def main():
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1, (s + 1) / warm) * 0.5 * (1 + math.cos(math.pi * min(1.0, s / a.steps))))
     n = int(a.seg * SR)
     best, t0, run_loss = -1e9, time.time(), []
+    batches = queue.Queue(maxsize=8)
+
+    def producer(seed):
+        random.seed(seed)
+        np.random.seed(seed)
+        while True:
+            batches.put(make_batch(train, a.bs, n, a.p_remix))
+
+    for w in range(3):
+        threading.Thread(target=producer, args=(a.seed * 100 + w,), daemon=True).start()
     for step in range(1, a.steps + 1):
         if step % 2000 == 0:
             k = train.refresh()
             if k:
                 print(f"added {k} new training clips -> {len(train.arrs)}", flush=True)
-        g, t, has_t = make_batch(train, a.bs, n, a.p_remix)
+        g, t, has_t = batches.get()
         g, t, has_t = g.to(dev), t.to(dev), has_t.to(dev)
         mix = g.sum(1)
-        est = model(mix)
+        with torch.autocast("cuda", dtype=torch.bfloat16, enabled=bool(a.amp)):
+            est = model(mix)
+        est = est.float()
         lg = loss_fn(est, g, mix).mean(1)
         lt = loss_fn(est, t, mix).mean(1)
         w = a.alpha * has_t + (1 - has_t)

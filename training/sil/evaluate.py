@@ -127,7 +127,10 @@ def main():
         from .teachers import BanditTeacher
 
         t = BanditTeacher()
-        sep48 = lambda mix: torch.stack([v for v in [t.separate(mix)[s] for s in STEMS]])[:, : mix.shape[-1]]
+        def sep48(mix):
+            est = t.separate(mix)
+            return torch.stack([est[s] for s in STEMS])[:, : mix.shape[-1]]
+
         res = run(sep48=sep48, name="bandit_v2", with_mixture=True)
         (RESULTS / "teacher_bandit_v2.json").write_text(json.dumps(res, indent=1))
     elif sys.argv[1] == "student":

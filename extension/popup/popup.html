@@ -13,27 +13,32 @@
   <button id="power" class="power">Turn on for this tab</button>
 
   <section class="controls" id="controls">
+    <!-- Layout and ranges are placeholders: to be reviewed. -->
     <label class="slider">
       <span class="row"><b>Dialogue</b><output id="dOut">0 dB</output></span>
       <input type="range" id="dialogue" min="-12" max="12" step="1" value="0">
     </label>
     <label class="slider">
-      <span class="row"><b>Background</b><output id="bOut">0 dB</output></span>
-      <input type="range" id="background" min="-40" max="6" step="1" value="0">
+      <span class="row"><b>Music</b><output id="mOut">0 dB</output></span>
+      <input type="range" id="music" min="-40" max="6" step="1" value="0">
+    </label>
+    <label class="slider">
+      <span class="row"><b>Effects</b><output id="eOut">0 dB</output></span>
+      <input type="range" id="effects" min="-40" max="6" step="1" value="0">
     </label>
 
     <div class="presets" id="presets">
       <!-- Placeholder values: to be reviewed. -->
-      <button data-d="0" data-b="0">Normal</button>
-      <button data-d="6" data-b="-6">Clear voice</button>
-      <button data-d="3" data-b="-12">Night</button>
-      <button data-d="9" data-b="-15">Hearing support</button>
+      <button data-d="0" data-m="0" data-e="0">Normal</button>
+      <button data-d="6" data-m="-6" data-e="-6">Clear voice</button>
+      <button data-d="3" data-m="-12" data-e="-9">Night</button>
+      <button data-d="9" data-m="-15" data-e="-12">Hearing support</button>
     </div>
 
     <button id="compare" class="compare" aria-pressed="false">Hear original (A/B)</button>
 
-    <label class="check disabled" title="Needs the AI model">
-      <input type="checkbox" id="auto" disabled> Auto mode <small>(coming with the AI model)</small>
+    <label class="check disabled" title="Not built yet">
+      <input type="checkbox" id="auto" disabled> Auto mode <small>(coming later)</small>
     </label>
   </section>
 
@@ -42,7 +47,7 @@
   </label>
 
   <footer>
-    <small>Engine: <span id="engine">speech band filter (placeholder)</span></small>
+    <small>Engine: <span id="engine">AI model (starts with the first video)</span></small>
     <small id="info"></small>
   </footer>
 

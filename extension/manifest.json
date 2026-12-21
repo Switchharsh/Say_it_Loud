@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Say it Loud",
-  "version": "0.1.0",
-  "description": "Makes dialogue easier to hear in videos playing in your browser: turn speech up and background down, live.",
+  "version": "0.2.0",
+  "description": "Makes dialogue easier to hear in videos playing in your browser: a small AI model separates dialogue, music and effects live, so you can set each level.",
   "icons": {
     "48": "icons/icon.svg",
     "96": "icons/icon.svg"
@@ -12,18 +12,43 @@
     "default_popup": "popup/popup.html",
     "default_icon": "icons/icon.svg"
   },
-  "permissions": ["storage", "scripting", "activeTab"],
-  "optional_host_permissions": ["*://*/*"],
+  "permissions": [
+    "storage",
+    "scripting",
+    "activeTab"
+  ],
+  "optional_host_permissions": [
+    "*://*/*"
+  ],
   "background": {
-    "scripts": ["background.js"]
+    "scripts": [
+      "background.js"
+    ]
   },
   "browser_specific_settings": {
     "gecko": {
       "id": "say-it-loud@switchharsh.github.io",
       "strict_min_version": "128.0",
       "data_collection_permissions": {
-        "required": ["none"]
+        "required": [
+          "none"
+        ]
       }
     }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "engine/engine.html",
+        "engine/dsp.js",
+        "engine/worklet.js"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
   }
 }
