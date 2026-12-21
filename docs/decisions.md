@@ -55,8 +55,14 @@ Status: ✅ decided · ❓ open (to discuss) · ⚠️ decided, but conflicts wi
 ## Open questions
 
 **E. Which student design (A, B or C)?** All three are trained on identical data and steps.
-Quality, speed and CPU numbers are in [training/results](../training/results/README.md). The popup has a temporary
-"Model (comparison)" switch so you can also compare them by ear.
+Full numbers are in [training/results](../training/results/README.md). In short:
+- B is dominated: never best on any test set, and not cheaper than C.
+- C is best on the synthetic DnR sets and the cheapest: 8.1% of a core in WASM.
+- A is best on real films (dialogue +1.2 dB over C) for about 3 more points of a core.
+
+The extension ships all three with C as the provisional default. The temporary "Model (comparison)" switch in the
+popup lets you compare them by ear. Listening examples are in `$SIL_WORK/demos`.
+*Claude's recommendation:* A, because the product is for real videos and that is where A leads, but it is your call.
 
 **F. CPU budget.** The ~145K-parameter students cost about 370 million multiply-adds per second, mostly in the GRUs
 that run across 41 frequency positions (GTCRN, at 48K parameters, uses about 33 million). In Firefox, the extension adds about

@@ -1,7 +1,8 @@
 """Whisper word error rate on the dialogue (English and German DnR clips).
 
 DnR has no human transcripts, so the reference transcript is Whisper's output on the clean dialogue stem.
-We then transcribe (a) the input mix and (b) each system's dialogue estimate, and report WER against that reference:
+We then transcribe (a) the input mix, (b) each system's dialogue estimate and (c) each system's "clear voice" remix
+(dialogue +6 dB, music and effects -6 dB), and report WER against that reference:
 lower = the dialogue is as understandable to a speech recogniser as the clean original.
 
   python -m sil.wer [RUN_DIR ...]     (teacher stems come from the prep arrays; students from RUN_DIR/best.pt)
@@ -19,6 +20,7 @@ from .evaluate import RESULTS, dnr_val_clips, load_prep
 from .student import SR
 
 LANG = {"eng": "en", "deu": "de"}
+CLEAR = torch.tensor([2.0, 0.5, 0.5])  # "clear voice" remix: dialogue +6 dB, music and effects -6 dB (what users hear)
 norm = jiwer.Compose([jiwer.ToLowerCase(), jiwer.RemovePunctuation(), jiwer.RemoveMultipleSpaces(), jiwer.Strip(), jiwer.ReduceToListOfListOfWords()])
 
 
@@ -35,10 +37,13 @@ def main():
             continue
         gt, teach = load_prep(p)
         mix = gt.sum(0)
-        sig = {"clean": gt[0], "mixture": mix, "bandit_v2": teach[0]}
+        g = CLEAR[:, None]
+        sig = {"clean": gt[0], "mixture": mix, "bandit_v2": teach[0], "bandit_v2+clear": (teach * g).sum(0)}
         with torch.no_grad():
             for name, m in students.items():
-                sig[name] = m(mix[None].cuda())[0, 0].cpu()
+                st = m(mix[None].cuda())[0].cpu()
+                sig[name] = st[0]
+                sig[name + "+clear"] = (st * g).sum(0)
         for name, x in sig.items():
             x16 = AF.resample(x, SR, 16000).numpy().astype(np.float32)
             x16 = x16 / max(1e-4, np.abs(x16).max()) * 0.9

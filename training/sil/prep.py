@@ -61,10 +61,11 @@ def process(teacher, d):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--watch", action="store_true")
+    ap.add_argument("--device", default="cuda")
     a = ap.parse_args()
     from .teachers import BanditTeacher
 
-    teacher = BanditTeacher()
+    teacher = BanditTeacher(device=a.device)
     while True:
         todo = [d for d in clip_dirs() if not out_path(d).exists()]
         for d in todo:
