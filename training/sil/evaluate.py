@@ -3,7 +3,8 @@
 CineAudioDB gives, per film, the dialogue/music/sfx stems and the real production mix. The production mix is not
 the plain sum of the stems (ducking, mastering), so we score two inputs:
   linear     = dialogue + music + sfx       (what a separator is trained for)
-  production = the mix that was actually released (what users hear)
+  production = the mix that was actually released (what users hear), time-aligned to the stems by cross-correlation, and
+               each 10 s segment re-aligned within ±60 ms before scoring (the offset drifts within some films)
 References are always the stems. Everything is scored mono at 24 kHz with median SI-SDR / SDR over 10 s segments
 (silent reference segments skipped). "mixture" rows are the score of doing nothing (estimate = input mix).
 
@@ -35,6 +36,23 @@ def cine_films():
             yield d
 
 
+def align(x, ref, sr, max_ms=200, seconds=120):
+    """Shift x so it lines up with ref (cross-correlation on the first `seconds`, lag up to max_ms)."""
+    from scipy.signal import fftconvolve
+
+    n = min(len(ref), len(x), int(seconds * sr))
+    a, b = ref[:n].numpy(), x[:n].numpy()
+    c = fftconvolve(b, a[::-1], mode="full")
+    m = int(max_ms * sr / 1000)
+    mid = n - 1
+    lag = int(np.argmax(np.abs(c[mid - m: mid + m + 1]))) - m
+    if lag > 0:  # x is late
+        x = torch.cat([x[lag:], torch.zeros(lag)])
+    elif lag < 0:
+        x = torch.cat([torch.zeros(-lag), x[:lag]])
+    return x, lag
+
+
 def load_cine(d, sr):
     refs = [load_mono(d / f"{CINE_STEMS[s]}.flac", sr) for s in STEMS]
     n = min(len(r) for r in refs)
@@ -44,16 +62,17 @@ def load_cine(d, sr):
         n = min(n, len(prod))
     refs = torch.stack([r[:n] for r in refs])
     mixes = {"linear": refs.sum(0)}
-    if prod is not None:
-        mixes["production"] = prod[:n]
+    if prod is not None:  # the released mix can be offset from the stems (film_06: 23.75 ms late)
+        mixes["production"], _ = align(prod[:n], mixes["linear"], sr)
     return refs, mixes
 
 
-def score(est24, refs24):
+def score(est24, refs24, max_lag_ms=0.0):
     """est24, refs24: (3, N) tensors at 24 kHz -> {stem: {si_sdr, sdr, n}}."""
     out = {}
     for i, s in enumerate(STEMS):
-        si, sd, k = segment_scores(est24[i].numpy().astype(np.float64), refs24[i].numpy().astype(np.float64), SR)
+        si, sd, k = segment_scores(est24[i].numpy().astype(np.float64), refs24[i].numpy().astype(np.float64), SR,
+                                   max_lag_ms=max_lag_ms)
         out[s] = {"si_sdr": round(si, 2), "sdr": round(sd, 2), "n": k}
     # speech intelligibility of the dialogue estimate (ESTOI, 0..1), on the whole signal
     from pystoi import stoi
@@ -86,10 +105,11 @@ def run(sep24=None, sep48=None, name="model", with_mixture=False):
             with torch.no_grad():
                 est = AF.resample(sep48(mix), 48000, SR) if sep48 is not None else sep24(mix)
             n = min(est.shape[-1], refs.shape[-1])
-            r = {name: score(est[:, :n], refs[:, :n])}
+            lag = 60.0 if kind == "production" else 0.0  # released mixes drift against the stems by up to ~50 ms
+            r = {name: score(est[:, :n], refs[:, :n], lag)}
             if with_mixture:
                 m = mix if sep48 is None else AF.resample(mix, 48000, SR)
-                r["mixture"] = score(m[None, :n].expand(3, -1), refs[:, :n])
+                r["mixture"] = score(m[None, :n].expand(3, -1), refs[:, :n], lag)
             res["cineaudiodb"].setdefault(d.name, {})[kind] = r
             print(d.name, kind, json.dumps(r), flush=True)
     for lang, cid, p in dnr_val_clips():
