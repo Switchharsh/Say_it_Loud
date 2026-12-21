@@ -20,7 +20,7 @@ from .student import HOP, SR, Separator, count_params
 
 def build(run):
     p = Path(run)
-    if p.name in ("A", "B", "C") and not (p / "best.pt").exists():
+    if p.name in ("A", "B", "C", "A2", "A4", "T", "T2") and not (p / "best.pt").exists():
         return Separator(p.name).eval(), p.name
     from .train import load_student
 
@@ -53,8 +53,22 @@ def macs_per_second(sep):
         d = 2 if m.bidirectional else 1
         tot[0] += steps * d * 3 * m.hidden_size * (m.input_size + m.hidden_size)
 
+    def fattn(m, i, o):  # scores + weighted sum over F x F
+        N, Fq, d = i[0].shape
+        tot[0] += 2 * N * Fq * Fq * d
+
+    def tattn(m, i, o):  # scores + weighted sum over a window of W frames
+        N, T, d = i[0].shape
+        tot[0] += 2 * N * T * m.W * d
+
+    from .student import FreqAttn, TimeAttn
+
     hs = []
     for m in sep.modules():
+        if isinstance(m, FreqAttn):
+            hs.append(m.register_forward_hook(fattn))
+        elif isinstance(m, TimeAttn):
+            hs.append(m.register_forward_hook(tattn))
         if isinstance(m, (torch.nn.Conv2d, torch.nn.ConvTranspose2d)):
             hs.append(m.register_forward_hook(conv))
         elif isinstance(m, torch.nn.Linear):

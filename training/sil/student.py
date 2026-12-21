@@ -99,10 +99,96 @@ class DPGRU(nn.Module):
         return x + y.permute(0, 3, 2, 1)
 
 
+class TBlock(nn.Module):
+    """Pre-LayerNorm transformer layer (multi-head self-attention + feed-forward), written with plain matmuls for ONNX."""
+
+    def __init__(self, d, heads=4, ff=2):
+        super().__init__()
+        assert d % heads == 0
+        self.h, self.dh = heads, d // heads
+        self.ln1 = nn.LayerNorm(d)
+        self.qkv = nn.Linear(d, 3 * d)
+        self.o = nn.Linear(d, d)
+        self.ln2 = nn.LayerNorm(d)
+        self.ff = nn.Sequential(nn.Linear(d, ff * d), nn.GELU(), nn.Linear(ff * d, d))
+
+    def split(self, x):  # (N, T, d) -> q, k, v each (N, h, T, dh)
+        N, T, _ = x.shape
+        q, k, v = self.qkv(self.ln1(x)).view(N, T, 3, self.h, self.dh).permute(2, 0, 3, 1, 4)
+        return q * self.dh ** -0.5, k, v
+
+    def finish(self, x, a):  # a: (N, h, T, dh)
+        N, h, T, dh = a.shape
+        x = x + self.o(a.transpose(1, 2).reshape(N, T, h * dh))
+        return x + self.ff(self.ln2(x))
+
+
+class FreqAttn(TBlock):
+    """Full self-attention across the frequency positions of one frame (learned position embedding)."""
+
+    def __init__(self, d, heads, ff, n_freq):
+        super().__init__(d, heads, ff)
+        self.pos = nn.Parameter(torch.zeros(n_freq, d))
+
+    def forward(self, x):  # (N, F, d)
+        x = x + self.pos
+        q, k, v = self.split(x)
+        a = torch.softmax(q @ k.transpose(-1, -2), -1) @ v
+        return self.finish(x, a)
+
+
+class TimeAttn(TBlock):
+    """Causal self-attention over the last `window` frames, with a learned bias per head and time offset.
+
+    Offline it uses fused attention with a banded mask; streaming keeps the last window-1 keys/values as state.
+    """
+
+    def __init__(self, d, heads, ff, window):
+        super().__init__(d, heads, ff)
+        self.W = window
+        # bias[h, j]: window slot j holds the frame (window-1-j) steps back; start with a mild recency preference
+        self.bias = nn.Parameter(-0.05 * torch.arange(window - 1, -1, -1, dtype=torch.float32).repeat(heads, 1))
+
+    def forward(self, x):  # (N, T, d)
+        T, W = x.shape[1], self.W
+        q, k, v = self.split(x)
+        i = torch.arange(T, device=x.device)
+        off = i[:, None] - i[None]  # query time - key time
+        bias = self.bias[:, (W - 1 - off).clamp(0, W - 1)]  # (h, T, T); slot W-1-off holds that offset
+        mask = torch.where((off >= 0) & (off < W), bias, torch.tensor(float("-inf"), device=x.device))
+        a = F.scaled_dot_product_attention(q, k, v, attn_mask=mask[None], scale=1.0)  # q is pre-scaled
+        return self.finish(x, a)
+
+    def step(self, x, cache, valid):
+        """x: (N, 1, d); cache: (N, 2, h, W-1, dh) past keys/values; valid: (1, W-1) 1 where a past frame exists."""
+        q, k, v = self.split(x)
+        K = torch.cat([cache[:, 0], k], 2)  # (N, h, W, dh)
+        V = torch.cat([cache[:, 1], v], 2)
+        vf = torch.cat([valid, torch.ones_like(valid[:, :1])], 1)  # (1, W)
+        s = q @ K.transpose(-1, -2) + self.bias[None, :, None, :] + (1 - vf) * -1e9  # (N, h, 1, W)
+        a = torch.softmax(s, -1) @ V
+        return self.finish(x, a), torch.stack([K[:, :, 1:], V[:, :, 1:]], 1), vf[:, 1:]
+
+
+class DPTransformer(nn.Module):
+    """Dual-path transformer: attention across frequency within a frame, causal windowed attention across time."""
+
+    def __init__(self, ch, heads=4, ff=2, window=32, n_freq=41):
+        super().__init__()
+        self.intra = FreqAttn(ch, heads, ff, n_freq)
+        self.inter = TimeAttn(ch, heads, ff, window)
+
+    def forward(self, x):  # (B, C, T, F)
+        B, C, T, Fq = x.shape
+        y = self.intra(x.permute(0, 2, 3, 1).reshape(B * T, Fq, C)).reshape(B, T, Fq, C)
+        y = self.inter(y.permute(0, 2, 1, 3).reshape(B * Fq, T, C)).reshape(B, Fq, T, C)
+        return y.permute(0, 3, 2, 1)
+
+
 class GTCRNLike(nn.Module):
     """One small separator producing `n_out` complex masks."""
 
-    def __init__(self, n_out=1, ch=16, hidden=32, n_dpgru=2):
+    def __init__(self, n_out=1, ch=16, hidden=32, n_dpgru=2, core="gru", window=32):
         super().__init__()
         self.n_out = n_out
         self.bands = BandMerge()
@@ -111,7 +197,7 @@ class GTCRNLike(nn.Module):
         self.enc1 = nn.Sequential(nn.Conv2d(cin, ch, (1, 5), stride=(1, 2), padding=(0, 2)), nn.BatchNorm2d(ch), nn.PReLU(ch))
         self.enc2 = nn.Sequential(nn.Conv2d(ch, ch, (1, 5), stride=(1, 2), padding=(0, 2), groups=2), nn.BatchNorm2d(ch), nn.PReLU(ch))
         self.tconv = nn.Sequential(*[CausalTimeConv(ch, dil=d) for d in (1, 2, 5)])
-        self.dp = nn.Sequential(*[DPGRU(ch, hidden) for _ in range(n_dpgru)])
+        self.dp = nn.Sequential(*[DPGRU(ch, hidden) if core == "gru" else DPTransformer(ch, window=window) for _ in range(n_dpgru)])
         self.dtconv = nn.Sequential(*[CausalTimeConv(ch, dil=d) for d in (5, 2, 1)])
         self.dec2 = nn.Sequential(nn.ConvTranspose2d(ch, ch, (1, 5), stride=(1, 2), padding=(0, 2), groups=2), nn.BatchNorm2d(ch), nn.PReLU(ch))
         self.dec1 = nn.ConvTranspose2d(ch, 2 * n_out, (1, 5), stride=(1, 2), padding=(0, 2))
@@ -159,6 +245,9 @@ VARIANTS = {
     # Size sweep of design A: compute grows ~with width squared, so x1.41 width ~ 2x compute, x2 width ~ 4x.
     "A2": dict(models={"speech": 1, "music": 1, "sfx": 1}, ch=34, hidden=68, residual=None),
     "A4": dict(models={"speech": 1, "music": 1, "sfx": 1}, ch=48, hidden=96, residual=None),
+    # Transformer core (DPTransformer instead of DPGRU), three specialists like A; ch chosen to match A / A2 compute.
+    "T": dict(models={"speech": 1, "music": 1, "sfx": 1}, ch=28, hidden=0, residual=None, core="attn"),
+    "T2": dict(models={"speech": 1, "music": 1, "sfx": 1}, ch=44, hidden=0, residual=None, core="attn"),
 }
 
 
@@ -170,7 +259,7 @@ class Separator(nn.Module):
         cfg = VARIANTS[variant]
         self.variant = variant
         self.residual = cfg["residual"]
-        self.nets = nn.ModuleDict({k: GTCRNLike(n_out=n, ch=cfg["ch"], hidden=cfg["hidden"]) for k, n in cfg["models"].items()})
+        self.nets = nn.ModuleDict({k: GTCRNLike(n_out=n, ch=cfg["ch"], hidden=cfg["hidden"], core=cfg.get("core", "gru")) for k, n in cfg["models"].items()})
 
     def forward(self, x):
         """x: (B, N) mixture at 24 kHz. Returns (B, 3, N) stems in STEMS order."""

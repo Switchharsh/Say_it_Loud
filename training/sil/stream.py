@@ -15,7 +15,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from .student import HOP, N_BINS, N_FFT, STEMS, CausalTimeConv, DPGRU, GTCRNLike, Separator
+from .student import HOP, N_BINS, N_FFT, STEMS, CausalTimeConv, DPGRU, DPTransformer, GTCRNLike, Separator
 
 
 def _window():
@@ -50,8 +50,22 @@ def _net_state_shapes(net: GTCRNLike, B):
     for tc in list(net.tconv) + list(net.dtconv):
         shapes.append((B, ch, tc.pad, f2))
     for dp in net.dp:
-        shapes.append((1, B * f2, dp.inter.hidden_size))
+        shapes += _core_state_shapes(dp, B, f2)
     return shapes
+
+
+def _core_state_shapes(dp, B, f2):
+    if isinstance(dp, DPGRU):
+        return [(1, B * f2, dp.inter.hidden_size)]  # time-GRU hidden state
+    t = dp.inter  # DPTransformer: past keys/values of the time attention + which slots hold real frames
+    return [(B * f2, 2, t.h, t.W - 1, t.dh), (1, t.W - 1)]
+
+
+def _dpt_step(dp: DPTransformer, x, cache, valid):
+    B, C, T, Fq = x.shape  # T == 1
+    y = dp.intra(x.permute(0, 2, 3, 1).reshape(B, Fq, C))
+    y, cache, valid = dp.inter.step(y.reshape(B * Fq, 1, C), cache, valid)
+    return y.reshape(B, Fq, 1, C).permute(0, 3, 2, 1), cache, valid
 
 
 def _tconv_step(tc: CausalTimeConv, x, hist):
@@ -88,10 +102,13 @@ def _net_step(net: GTCRNLike, re, im, states):
     for tc in net.tconv:
         h, s = _tconv_step(tc, h, states[k]); new.append(s); k += 1
     n_tc2 = len(net.dtconv)
-    gru_states = states[len(net.tconv) + n_tc2:]
-    new_gru = []
-    for i, dp in enumerate(net.dp):
-        h, g = _dpgru_step(dp, h, gru_states[i]); new_gru.append(g)
+    core_states = list(states[len(net.tconv) + n_tc2:])
+    new_gru, j = [], 0
+    for dp in net.dp:
+        if isinstance(dp, DPGRU):
+            h, g = _dpgru_step(dp, h, core_states[j]); new_gru.append(g); j += 1
+        else:
+            h, c, v = _dpt_step(dp, h, core_states[j], core_states[j + 1]); new_gru += [c, v]; j += 2
     for tc in net.dtconv:
         h, s = _tconv_step(tc, h, states[k]); new.append(s); k += 1
     new += new_gru
@@ -184,5 +201,7 @@ def check(variant="C", seconds=3.0):
 
 
 if __name__ == "__main__":
-    for v in "ABC":
+    import sys
+
+    for v in sys.argv[1:] or ["A", "B", "C", "T"]:
         check(v)
