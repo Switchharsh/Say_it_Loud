@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Say it Loud",
-  "version": "0.2.0",
-  "description": "Makes dialogue easier to hear in videos playing in your browser: a small AI model separates dialogue, music and effects live, so you can set each level.",
+  "version": "0.3.0",
+  "description": "Makes dialogue easier to hear in browser video. A small on-device model separates dialogue, music and effects in real time, and you set the level of each.",
   "icons": {
     "48": "icons/icon.svg",
     "96": "icons/icon.svg"

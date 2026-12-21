@@ -1,4 +1,6 @@
-## Summary (written 2026-12-21, for choosing between A, B and C)
+## Summary
+
+**Design A was chosen and is the released model (extension v0.3.0, fp32).**
 
 - **All three run live in Firefox** within the 30–50 ms budget (43.6 ms), with no audio dropouts after start-up.
   They have the same size (~145K parameters) and the same compute (~370 MMAC/s).
@@ -17,7 +19,6 @@
 - **Real films are much harder than DnR for everyone**, the teacher included. On released mixes, mastering and ducking change the stems,
   so absolute SI-SDR numbers there are low for all systems. Compare systems against each other, not against zero.
 
-Next steps whichever design is picked:
-- Train the chosen design on all 650 prepared DnR clips (400 EN + 250 DE, teacher labels done): `python -m sil.train --variant X --train_list $SIL_WORK/train_list_v2.txt`.
-- Add teacher-labelled Creative Commons films (decision 10), which should help the real-film numbers most.
-- Look at the CPU budget (open question F).
+Next steps:
+- Size sweep of design A at 2× and 4× compute, and a transformer core at 1× and 2×, on all 650 prepared clips in fp32.
+- Teacher-labelled Creative Commons films, which should help most on real films.

@@ -9,7 +9,7 @@
 //                         engine = AudioWorklet (engine/worklet.js), or a ScriptProcessor fallback when the
 //                         page's security policy blocks worklets; both run SilCore (engine/dsp.js):
 //                         out_mid = mid + (gd−1)·dialogue + (gm−1)·music + (ge−1)·effects
-//                         the stems come from the AI model, which runs in a worker inside a hidden extension frame
+//                         the stems come from the model, which runs in a worker inside a hidden extension frame
 //
 //   out_L = out_mid + out_side,  out_R = out_mid − out_side  ─► limiter ─► speakers
 //
@@ -21,7 +21,7 @@
   window.__sayItLoud = true;
 
   const api = globalThis.browser ?? globalThis.chrome;
-  const DEFAULTS = { dialogueDb: 0, musicDb: 0, effectsDb: 0, model: "default" };
+  const DEFAULTS = { dialogueDb: 0, musicDb: 0, effectsDb: 0 };
   const MIN_DB = -40; // slider bottom = off (music, effects)
 
   const S = {
@@ -71,11 +71,11 @@
   function onModelStatus(m) {
     if (m.type !== "model") return;
     S.model = m;
-    S.engine = m.ok ? `AI model ${m.name} (${S.engineKind})` : `model failed to load: ${m.error}`;
+    S.engine = m.ok ? `model ${m.name}, ${S.engineKind}` : `model failed to load: ${m.error}`;
   }
 
   function selectModel() {
-    if (control) control.postMessage({ type: "select", id: S.settings.model || "default" });
+    if (control) control.postMessage({ type: "select", id: "default" });
   }
 
   // ---- engine --------------------------------------------------------------------------------
@@ -113,7 +113,7 @@
         core.process(i.getChannelData(0), i.getChannelData(1), o.getChannelData(0), o.getChannelData(1));
       };
     }
-    if (!S.model) S.engine = `loading AI model (${S.engineKind})…`;
+    if (!S.model) S.engine = `loading model (${S.engineKind})…`;
     selectModel();
     return node;
   }
@@ -306,7 +306,7 @@
       attached: S.els.length,
       skipped: S.skipped,
       audioState: ctx ? ctx.state : "not started",
-      engine: ctx ? S.engine : "AI model (starts with the first video)",
+      engine: ctx ? S.engine : "starts with the first video",
       latencyMs: Math.round((SilCore.LATENCY48 / 48) * 10) / 10,
       late: S.late,
     };
@@ -325,17 +325,14 @@
 
   api.storage.onChanged.addListener((changes, area) => {
     if (area === "local" && changes.settings) {
-      const before = S.settings.model;
       S.settings = { ...DEFAULTS, ...changes.settings.newValue };
       applyGains();
-      if (S.settings.model !== before) selectModel();
     }
   });
 
   api.storage.local.get("settings").then(({ settings }) => {
     S.settings = { ...DEFAULTS, ...settings };
     applyGains();
-    selectModel();
   });
 
   // Test hook for the automated browser test (localhost only, so ordinary sites can't query the extension).

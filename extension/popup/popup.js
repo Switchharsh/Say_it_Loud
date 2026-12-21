@@ -1,6 +1,6 @@
 const api = globalThis.browser ?? globalThis.chrome;
 const $ = (id) => document.getElementById(id);
-const DEFAULTS = { dialogueDb: 0, musicDb: 0, effectsDb: 0, model: "default" };
+const DEFAULTS = { dialogueDb: 0, musicDb: 0, effectsDb: 0 };
 
 let tab = null;
 let origin = null;
@@ -40,7 +40,6 @@ const SLIDERS = [
 ];
 
 function renderSliders() {
-  $("model").value = settings.model;
   for (const [id, key, out, min] of SLIDERS) {
     $(id).value = settings[key];
     $(out).textContent = fmt(settings[key], min);
@@ -97,11 +96,6 @@ for (const [id, key] of SLIDERS) {
     saveSettings();
   });
 }
-$("model").addEventListener("change", (e) => {
-  settings.model = e.target.value;
-  saveSettings();
-  setTimeout(async () => render(await tabStatus()), 800);
-});
 $("presets").addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;

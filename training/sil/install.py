@@ -1,6 +1,6 @@
 """Export trained students to the extension: extension/models/<variant>.<precision>.onnx + models.json.
 
-  python -m sil.install --default C [--precision fp16] [--variants A B C]
+  python -m sil.install --default A --variants A [--precision fp32|fp16]
 
 fp16 = fp16 weights with fp32 inputs/outputs (half the download; see results for the speed cost in WASM).
 """
@@ -17,7 +17,8 @@ from .paths import RUNS
 from .train import load_student
 
 EXT = Path(__file__).resolve().parents[2] / "extension" / "models"
-LABEL = {"A": "A (three specialists)", "B": "B (two specialists + rest)", "C": "C (one shared network)"}
+LABEL = {"A": "A", "B": "B", "C": "C"}
+# Any other run name is labelled with the name itself.
 
 
 def main():
@@ -29,6 +30,8 @@ def main():
     torch.set_num_threads(4)
     EXT.mkdir(parents=True, exist_ok=True)
     cat = {"default": a.default, "precision": a.precision, "models": {}}
+    for old in EXT.glob("*.onnx"):  # the catalog is rewritten from scratch
+        old.unlink()
     for v in a.variants:
         ck = RUNS / v / "best.pt"
         if not ck.exists():
@@ -43,7 +46,7 @@ def main():
             f = EXT / f"{v}.fp16.onnx"
             onnx.save(float16.convert_float_to_float16(onnx.load(str(f32)), keep_io_types=True), str(f))
             f32.unlink()
-        cat["models"][v] = {"name": LABEL[v], "file": f.name, "state_shapes": [list(s) for s in shapes], "step": step}
+        cat["models"][v] = {"name": LABEL.get(v, v), "file": f.name, "state_shapes": [list(s) for s in shapes], "step": step}
         print(v, f.name, f.stat().st_size // 1024, "KB")
     (EXT / "models.json").write_text(json.dumps(cat, indent=1) + "\n")
 
