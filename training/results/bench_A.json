@@ -1,0 +1,28 @@
+{
+ "name": "A",
+ "variant": "A",
+ "params": 146526,
+ "mmac_per_s_model": 369.5,
+ "mmac_per_s_total": 518.5,
+ "fp32": {
+  "size_kb": 5448,
+  "max_abs_err": 0.0,
+  "ms_per_hop": 1.506,
+  "rtf": 0.0942,
+  "core_percent": 9.4
+ },
+ "fp16": {
+  "size_kb": 2845,
+  "max_abs_err": 0.00046,
+  "ms_per_hop": 1.244,
+  "rtf": 0.0778,
+  "core_percent": 7.8
+ },
+ "int8": {
+  "size_kb": 2048,
+  "max_abs_err": 0.00629,
+  "ms_per_hop": 1.129,
+  "rtf": 0.0705,
+  "core_percent": 7.1
+ }
+}

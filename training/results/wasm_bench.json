@@ -1,0 +1,46 @@
+{
+ "method": "onnxruntime-web 1.31.1 WebAssembly (SIMD, 1 thread) in Node 18, streaming step (one 16 ms hop), 500 steps after 50 warm-up",
+ "A": {
+  "fp32": {
+   "ms_per_hop": 1.828,
+   "core_percent": 11.4
+  },
+  "int8": {
+   "ms_per_hop": 2.661,
+   "core_percent": 16.6
+  },
+  "fp16": {
+   "ms_per_hop": 2.497,
+   "core_percent": 15.6
+  }
+ },
+ "B": {
+  "fp32": {
+   "ms_per_hop": 1.512,
+   "core_percent": 9.4
+  },
+  "int8": {
+   "ms_per_hop": 2.339,
+   "core_percent": 14.6
+  },
+  "fp16": {
+   "ms_per_hop": 1.954,
+   "core_percent": 12.2
+  }
+ },
+ "C": {
+  "fp32": {
+   "ms_per_hop": 1.295,
+   "core_percent": 8.1
+  },
+  "int8": {
+   "ms_per_hop": 1.889,
+   "core_percent": 11.8
+  },
+  "fp16": {
+   "ms_per_hop": 1.489,
+   "core_percent": 9.3
+  }
+ },
+ "note": "fp16 = fp16 weights with fp32 inputs/outputs; WASM has no fp16 math, so it is converted back at run time (slower, but half the download)."
+}

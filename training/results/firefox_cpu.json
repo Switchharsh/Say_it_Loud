@@ -1,0 +1,8 @@
+{
+ "method": "Headless Firefox 162 (puppeteer, WebDriver BiDi), test page playing a 12 s DnR clip in a loop, 20 s window after 5 s warm-up; CPU time of all Firefox processes from /proc, in % of one core. Paused = 10 s after pausing. Untrained weights (compute does not depend on the weights). Laptop with an Intel CPU, training running on the GPU at the same time.",
+ "no_extension": {"playing": 6.5, "paused": 15.0},
+ "A": {"playing": 29.1, "paused": 14.1, "late_samples": 0},
+ "B": {"playing": 27.7, "paused": 15.9, "late_samples": 0},
+ "C": {"playing": 25.3, "paused": 13.0, "late_samples": 0},
+ "note": "Paused numbers are headless-browser background activity and equal with and without the extension (the audio context is suspended when nothing plays)."
+}

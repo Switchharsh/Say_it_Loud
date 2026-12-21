@@ -150,6 +150,9 @@ def main():
             res[tag] = {"error": str(e)[:300]}
     print(json.dumps(res, indent=1))
     (out / f"{name}.bench.json").write_text(json.dumps(res, indent=1))
+    results = Path(__file__).resolve().parents[1] / "results"
+    results.mkdir(exist_ok=True)
+    (results / f"bench_{name}.json").write_text(json.dumps(res, indent=1))
 
 
 if __name__ == "__main__":

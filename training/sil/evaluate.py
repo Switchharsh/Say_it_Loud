@@ -55,6 +55,11 @@ def score(est24, refs24):
     for i, s in enumerate(STEMS):
         si, sd, k = segment_scores(est24[i].numpy().astype(np.float64), refs24[i].numpy().astype(np.float64), SR)
         out[s] = {"si_sdr": round(si, 2), "sdr": round(sd, 2), "n": k}
+    # speech intelligibility of the dialogue estimate (ESTOI, 0..1), on the whole signal
+    from pystoi import stoi
+
+    r, e = refs24[0].numpy().astype(np.float64), est24[0].numpy().astype(np.float64)
+    out["speech"]["estoi"] = round(float(stoi(r, e, SR, extended=True)), 3) if np.abs(r).max() > 0 else float("nan")
     return out
 
 
@@ -116,8 +121,10 @@ def summarize(res, name, with_mixture):
         for kind in ("linear", "production"):
             films = [f[kind][w] for f in res["cineaudiodb"].values() if kind in f]
             out[f"{w}/cine_{kind}"] = {s: _mean([f[s]["si_sdr"] for f in films]) for s in STEMS}
+            out[f"{w}/cine_{kind}"]["estoi"] = _mean([f["speech"].get("estoi", float("nan")) for f in films])
         for lang, clips in res["dnr_val"].items():
             out[f"{w}/dnr_{lang}"] = {s: _mean([c[w][s]["si_sdr"] for c in clips.values()]) for s in STEMS}
+            out[f"{w}/dnr_{lang}"]["estoi"] = _mean([c[w]["speech"].get("estoi", float("nan")) for c in clips.values()])
     return out
 
 
@@ -137,8 +144,15 @@ def main():
         from .train import load_student
 
         run_dir = Path(sys.argv[2])
-        model = load_student(run_dir / "best.pt").eval()
-        sep24 = lambda mix: model(mix[None])[0]
+        dev = "cuda" if torch.cuda.is_available() else "cpu"
+        model = load_student(run_dir / "best.pt", dev).eval()
+
+        def sep24(mix, chunk=60 * SR):
+            # causal model, so long films are processed in 60 s pieces (state restarts at each piece)
+            n = mix.shape[-1]
+            x = torch.nn.functional.pad(mix, (0, -n % chunk))
+            outs = [model(x[None, i:i + chunk].to(dev))[0].cpu() for i in range(0, x.shape[-1], chunk)]
+            return torch.cat(outs, -1)[:, :n]
         res = run(sep24=sep24, name=run_dir.name)
         (RESULTS / f"student_{run_dir.name}.json").write_text(json.dumps(res, indent=1))
 

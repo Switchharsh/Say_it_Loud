@@ -1,0 +1,28 @@
+{
+ "name": "C",
+ "variant": "C",
+ "params": 143772,
+ "mmac_per_s_model": 368.2,
+ "mmac_per_s_total": 442.7,
+ "fp32": {
+  "size_kb": 5365,
+  "max_abs_err": 0.0,
+  "ms_per_hop": 0.616,
+  "rtf": 0.0385,
+  "core_percent": 3.9
+ },
+ "fp16": {
+  "size_kb": 2727,
+  "max_abs_err": 0.00036,
+  "ms_per_hop": 0.695,
+  "rtf": 0.0435,
+  "core_percent": 4.3
+ },
+ "int8": {
+  "size_kb": 1752,
+  "max_abs_err": 0.00527,
+  "ms_per_hop": 0.547,
+  "rtf": 0.0342,
+  "core_percent": 3.4
+ }
+}
