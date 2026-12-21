@@ -51,7 +51,7 @@ git clone https://github.com/kwatcharasupat/bandit-v2 $SIL_WORK/third_party/band
   - Optimiser: AdamW, learning rate 2e-3 with 500 warm-up steps, then cosine decay.
   - Budget: 20,000 steps, bf16 autocast.
   - Checkpoint: the best mean validation SI-SDR is kept.
-- **Training data:** 220 clips (135 English, 85 German, about 60 s each), frozen in `train_list_v1.txt` so all variants see identical data.
+- **Training data:** 220 clips (135 English, 85 German, about 60 s each), frozen in `train_list_v1.txt` so all variants see identical data. `train_list_v2.txt` has all 650 prepared clips (400 EN + 250 DE) for training the chosen design.
   - DnR v3 public mirrors only ship some splits: English train/val/test, German val/test, Indic test.
   - German training clips therefore come from the remote "val" split (ids 100+). German validation clips come from remote "test".
   - Indic is evaluation only (Hindi is a later phase).
