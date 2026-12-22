@@ -149,15 +149,28 @@ class TimeAttn(TBlock):
         # bias[h, j]: window slot j holds the frame (window-1-j) steps back; start with a mild recency preference
         self.bias = nn.Parameter(-0.05 * torch.arange(window - 1, -1, -1, dtype=torch.float32).repeat(heads, 1))
 
-    def forward(self, x):  # (N, T, d)
+    def _band(self, qi, ki):
+        """Additive mask (h, len(qi), len(ki)) for query times qi and key times ki."""
+        W = self.W
+        off = qi[:, None] - ki[None]  # query time - key time
+        bias = self.bias[:, (W - 1 - off).clamp(0, W - 1)]  # slot W-1-off holds that offset
+        return torch.where((off >= 0) & (off < W), bias, torch.tensor(float("-inf"), device=qi.device))
+
+    def forward(self, x, chunk=256):  # (N, T, d)
         T, W = x.shape[1], self.W
         q, k, v = self.split(x)
         i = torch.arange(T, device=x.device)
-        off = i[:, None] - i[None]  # query time - key time
-        bias = self.bias[:, (W - 1 - off).clamp(0, W - 1)]  # (h, T, T); slot W-1-off holds that offset
-        mask = torch.where((off >= 0) & (off < W), bias, torch.tensor(float("-inf"), device=x.device))
-        a = F.scaled_dot_product_attention(q, k, v, attn_mask=mask[None], scale=1.0)  # q is pre-scaled
-        return self.finish(x, a)
+        if T <= chunk:
+            a = F.scaled_dot_product_attention(q, k, v, attn_mask=self._band(i, i)[None], scale=1.0)  # q pre-scaled
+            return self.finish(x, a)
+        # Long inputs (full-length evaluation): query blocks only see their own keys plus W-1 frames before,
+        # so memory grows linearly in T. Same result as the single banded call.
+        out = []
+        for s in range(0, T, chunk):
+            e, s0 = min(s + chunk, T), max(0, s - W + 1)
+            m = self._band(i[s:e], i[s0:e])[None]
+            out.append(F.scaled_dot_product_attention(q[:, :, s:e], k[:, :, s0:e], v[:, :, s0:e], attn_mask=m, scale=1.0))
+        return self.finish(x, torch.cat(out, 2))
 
     def step(self, x, cache, valid):
         """x: (N, 1, d); cache: (N, 2, h, W-1, dh) past keys/values; valid: (1, W-1) 1 where a past frame exists."""

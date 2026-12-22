@@ -1,0 +1,28 @@
+{
+ "name": "A2x",
+ "variant": "A2",
+ "params": 285096,
+ "mmac_per_s_model": 723.7,
+ "mmac_per_s_total": 872.7,
+ "fp32": {
+  "size_kb": 5991,
+  "max_abs_err": 0.0,
+  "ms_per_hop": 1.15,
+  "rtf": 0.0718,
+  "core_percent": 7.2
+ },
+ "fp16": {
+  "size_kb": 3112,
+  "max_abs_err": 0.00023,
+  "ms_per_hop": 1.304,
+  "rtf": 0.0815,
+  "core_percent": 8.1
+ },
+ "int8": {
+  "size_kb": 2510,
+  "max_abs_err": 0.00464,
+  "ms_per_hop": 1.146,
+  "rtf": 0.0716,
+  "core_percent": 7.2
+ }
+}

@@ -86,15 +86,25 @@ Reference = Whisper-small on the clean dialogue stem (DnR has no human transcrip
 
 | system | English (16 clips) | German (8 clips) |
 | --- | --- | --- |
-| no processing (input mix) | 40.7 | 58.1 |
-| Bandit v2 teacher: dialogue stem alone | 28.0 | 46.8 |
-| Bandit v2 teacher: clear-voice remix (+6/−6/−6 dB) | 27.0 | 45.6 |
+| no processing (input mix) | 39.5 | 59.0 |
+| Bandit v2 teacher: dialogue stem alone | 28.1 | 46.0 |
+| Bandit v2 teacher: clear-voice remix (+6/−6/−6 dB) | 27.7 | 43.3 |
 | student A: dialogue stem alone | 43.1 | 64.6 |
 | student A: clear-voice remix (+6/−6/−6 dB) | 38.0 | 53.4 |
+| student A1x: dialogue stem alone | 40.2 | 63.8 |
+| student A1x: clear-voice remix (+6/−6/−6 dB) | 39.8 | 56.4 |
+| student A2x: dialogue stem alone | 40.2 | 61.8 |
+| student A2x: clear-voice remix (+6/−6/−6 dB) | 37.6 | 62.4 |
+| student A4x: dialogue stem alone | 40.9 | 65.6 |
+| student A4x: clear-voice remix (+6/−6/−6 dB) | 37.4 | 56.6 |
 | student B: dialogue stem alone | 42.8 | 65.9 |
 | student B: clear-voice remix (+6/−6/−6 dB) | 37.4 | 54.8 |
 | student C: dialogue stem alone | 41.7 | 67.4 |
 | student C: clear-voice remix (+6/−6/−6 dB) | 37.2 | 57.8 |
+| student T1x: dialogue stem alone | 42.6 | 66.8 |
+| student T1x: clear-voice remix (+6/−6/−6 dB) | 39.0 | 53.8 |
+| student T2x: dialogue stem alone | 43.1 | 64.9 |
+| student T2x: clear-voice remix (+6/−6/−6 dB) | 38.7 | 54.2 |
 
 ## Training (DnR validation during training)
 

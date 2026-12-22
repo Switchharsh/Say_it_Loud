@@ -1,0 +1,28 @@
+{
+ "name": "T1x",
+ "variant": "T",
+ "params": 118122,
+ "mmac_per_s_model": 341.7,
+ "mmac_per_s_total": 490.7,
+ "fp32": {
+  "size_kb": 5416,
+  "max_abs_err": 0.0,
+  "ms_per_hop": 1.565,
+  "rtf": 0.0978,
+  "core_percent": 9.8
+ },
+ "fp16": {
+  "size_kb": 2905,
+  "max_abs_err": 0.00028,
+  "ms_per_hop": 1.813,
+  "rtf": 0.1133,
+  "core_percent": 11.3
+ },
+ "int8": {
+  "size_kb": 1891,
+  "max_abs_err": 0.00381,
+  "ms_per_hop": 1.487,
+  "rtf": 0.0929,
+  "core_percent": 9.3
+ }
+}
