@@ -16,11 +16,11 @@ git clone https://github.com/kwatcharasupat/bandit-v2 $SIL_WORK/third_party/band
 |---|---|---|
 | 1 | `bash scripts/download_data.sh` | CineAudioDB films 02–08 (real films, evaluation only) and a DnR v3 subset (EN train/val, DE, Indic) |
 | 2 | `python -m sil.prep --watch` | runs the Bandit v2 teacher on each DnR clip, stores ground truth + teacher stems at 24 kHz as one int16 array |
-| 3 | `python -m sil.train --variant A --steps 20000 --amp 0 --train_list $SIL_WORK/train_list_v2.txt` | trains one student variant (see below); `--amp 0` trains in fp32 |
-| 4 | `python -m sil.evaluate teacher` / `python -m sil.evaluate student $SIL_WORK/runs/A` | SI-SDR on DnR and CineAudioDB (linear and released mix) |
-| 5 | `python -m sil.export $SIL_WORK/runs/A` | streaming ONNX export (fp32/fp16/int8), checked against PyTorch, CPU benchmark |
+| 3 | `python -m sil.train --variant A --name A1x --steps 20000 --amp 0 --train_list $SIL_WORK/train_list_v2.txt` | trains one student variant (see below); `--amp 0` trains in fp32 |
+| 4 | `python -m sil.evaluate teacher` / `python -m sil.evaluate student $SIL_WORK/runs/A1x` | SI-SDR on DnR and CineAudioDB (linear and released mix) |
+| 5 | `python -m sil.export $SIL_WORK/runs/A1x` | streaming ONNX export (fp32/fp16/int8), checked against PyTorch, CPU benchmark |
 | 6 | `python -m sil.report` | collects everything into [results/README.md](results/README.md) |
-| 7 | `python -m sil.install --default A --variants A` | exports the chosen run to `extension/models/` (fp32) |
+| 7 | `python -m sil.install --default A1x --variants A1x` | exports the chosen run (here the released v0.3.1 model) to `extension/models/` (fp32) |
 
 ## Files
 - `sil/student.py`: the student network (GTCRN-style, causal), the dual-path GRU and transformer cores, and the variants
@@ -65,7 +65,7 @@ In streaming it keeps the last 31 keys and values as state.
   - Optimiser: AdamW, learning rate 2e-3 with 500 warm-up steps, then cosine decay.
   - Budget: 20,000 steps. A, B and C used bf16 autocast; later runs use fp32 (`--amp 0`).
   - Checkpoint: the best mean validation SI-SDR is kept.
-- **Training data:** 220 clips (135 English, 85 German, about 60 s each), frozen in `train_list_v1.txt` so all variants see identical data. `train_list_v2.txt` has all 650 prepared clips (400 EN + 250 DE).
+- **Training data:** the A/B/C comparison used 220 clips (135 English, 85 German, about 60 s each), frozen in `train_list_v1.txt` so all variants see identical data. The size and transformer sweep and the released model use `train_list_v2.txt`, all 650 prepared clips (400 EN + 250 DE).
   - DnR v3 public mirrors only ship some splits: English train/val/test, German val/test, Indic test.
   - German training clips therefore come from the remote "val" split (ids 100+). German validation clips come from remote "test".
   - Indic is evaluation only (Hindi is a later phase).

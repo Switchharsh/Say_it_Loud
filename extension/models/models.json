@@ -1,10 +1,10 @@
 {
- "default": "A",
+ "default": "A1x",
  "precision": "fp32",
  "models": {
-  "A": {
-   "name": "A",
-   "file": "A.fp32.onnx",
+  "A1x": {
+   "name": "A1x",
+   "file": "A1x.fp32.onnx",
    "state_shapes": [
     [
      1,
@@ -154,7 +154,7 @@
      48
     ]
    ],
-   "step": 20000
+   "step": 18000
   }
  }
 }

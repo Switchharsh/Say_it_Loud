@@ -37,7 +37,7 @@ out_side = side · (g_m + g_e) / 2
 ## Model
 
 The separator is a causal GTCRN-style network with 147K parameters: one small network per stem (49K each).
-It was distilled from Bandit v2 (37M parameters, offline) on English and German clips from Divide and Remaster v3.
+It was distilled from Bandit v2 (37M parameters, offline) on 650 English and German clips from Divide and Remaster v3.
 It processes one 16 ms hop at a time and keeps its state between hops. Its algorithmic latency is 32 ms; buffering
 and resampling add 12 ms.
 
@@ -46,12 +46,14 @@ Dialogue SI-SDR in dB (higher is better):
 | Test set | Unprocessed | Say it Loud | Bandit v2 (teacher) |
 |---|---|---|---|
 | DnR v3 English | −4.7 | 5.3 | 11.6 |
-| DnR v3 German | −4.3 | 4.9 | 10.7 |
-| Real films (CineAudioDB), sum of stems | −2.0 | 3.0 | 6.3 |
-| Real films (CineAudioDB), released mix | −3.9 | −3.5 | −1.7 |
+| DnR v3 German | −4.3 | 5.3 | 10.7 |
+| Real films (CineAudioDB), sum of stems | −2.0 | 3.7 | 6.3 |
+| Real films (CineAudioDB), released mix | −3.9 | −3.3 | −1.7 |
 
-A remix with dialogue +6 dB and music and effects −6 dB lowers the Whisper word error rate from 40.7% to 38.0% in
-English and from 58.1% to 53.4% in German. The model is about 5 dB behind its teacher. The full evaluation is in
+A remix with dialogue +6 dB and music and effects −6 dB lowers the Whisper word error rate in German (59.0% to
+56.4%) but not measurably in English (39.5% to 39.8%); with 8–16 clips per language, differences of a few points
+are within noise. Larger models (2×, 4×) and a transformer core gained less than 1 dB, so the 1× model is shipped.
+The model is about 5 dB behind its teacher. The full evaluation is in
 [training/results](training/results/README.md), and the weights are on Hugging Face (link to follow).
 
 ## Limitations
